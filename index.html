@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html.dark {
+            --bg-color: #111827;
+            --text-color: #f3f4f6;
+            --card-bg: #1f2937;
+            --border-color: #374151;
+            --sidebar-bg: #1e293b;
+            --sidebar-text: #d1d5db;
+        }
+        html:not(.dark) {
+            --bg-color: #f9fafb;
+            --text-color: #1f2937;
+            --card-bg: #ffffff;
+            --border-color: #e5e7eb;
+            --sidebar-bg: #1e293b;
+            --sidebar-text: #d1d5db;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+        aside { background-color: var(--sidebar-bg); color: var(--sidebar-text); }
+        main { background-color: var(--bg-color); }
+        .card { background-color: var(--card-bg); border: 1px solid var(--border-color); }
+        .nav-link.active { background-color: rgba(255, 255, 255, 0.1); }
+        .nav-link:not(.active):hover { background-color: rgba(255, 255, 255, 0.05); }
+
+        /* Custom scrollbar */
+        #chat-messages::-webkit-scrollbar { width: 8px; }
+        #chat-messages::-webkit-scrollbar-track { background: #f1f5f9; }
+        #chat-messages::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        #chat-messages::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        html.dark #chat-messages::-webkit-scrollbar-track { background: #374151; }
+        html.dark #chat-messages::-webkit-scrollbar-thumb { background: #4b5563; }
+        html.dark #chat-messages::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div id="auth-container" class="w-screen h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
+        <div class="w-full max-w-md">
+            <div id="login-card" class="card p-8 rounded-lg shadow-lg">
+                <h2 class="text-3xl font-bold text-center mb-6">Login</h2>
+                <form id="login-form" class="space-y-6">
+                    <div>
+                        <label for="login-email" class="block mb-2 font-medium">Email</label>
+                        <input type="email" id="login-email" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                    <div>
+                        <label for="login-password" class="block mb-2 font-medium">Password</label>
+                        <input type="password" id="login-password" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                    <p id="login-error" class="text-red-500 text-sm hidden"></p>
+                    <button type="submit" class="w-full bg-blue-500 text-white font-semibold py-2 rounded-lg hover:bg-blue-600 transition">Login</button>
+                </form>
+                <p class="text-center mt-6">
+                    Don't have an account? <a href="#" id="show-register" class="text-blue-500 hover:underline">Register</a>
+                </p>
+            </div>
+            <div id="register-card" class="card p-8 rounded-lg shadow-lg hidden">
+                <h2 class="text-3xl font-bold text-center mb-6">Create Account</h2>
+                <form id="register-form" class="space-y-4">
+                    <div>
+                        <label for="register-name" class="block mb-2 font-medium">Full Name</label>
+                        <input type="text" id="register-name" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                    <div>
+                        <label for="register-email" class="block mb-2 font-medium">Email</label>
+                        <input type="email" id="register-email" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                    <div>
+                        <label for="register-mobile" class="block mb-2 font-medium">Mobile Number</label>
+                        <input type="tel" id="register-mobile" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                    <div>
+                        <label for="register-password" class="block mb-2 font-medium">Password</label>
+                        <input type="password" id="register-password" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                    <p id="register-error" class="text-red-500 text-sm hidden"></p>
+                    <button type="submit" class="w-full bg-blue-500 text-white font-semibold py-2 rounded-lg hover:bg-blue-600 transition">Register</button>
+                </form>
+                <p class="text-center mt-6">
+                    Already have an account? <a href="#" id="show-login" class="text-blue-500 hover:underline">Login</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-container" class="w-screen h-screen bg-white flex hidden">
+        <aside class="w-1/5 bg-[#1e293b] text-white p-6 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center gap-3 mb-10">
+                    <div class="bg-white/10 p-2 rounded-lg">
+                         <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 10v-1m0 0c-1.11 0-2.08-.402-2.599-1M9.401 15c-.519-.598-1.401-1-2.401-1m4.802 0c.999 0 1.882-.402 2.401-1M15 9.5a2.5 2.5 0 10-5 0 2.5 2.5 0 005 0z"></path></svg>
+                    </div>
+                    <h1 class="text-2xl font-bold">Tracker</h1>
+                </div>
+                <nav>
+                    <ul>
+                        <li class="mb-4">
+                            <a href="#" class="nav-link flex items-center p-3 rounded-lg text-gray-300 transition-colors active" data-target="dashboard-page">
+                                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                                Dashboard
+                            </a>
+                        </li>
+                        <li class="mb-4">
+                            <a href="#" class="nav-link flex items-center p-3 rounded-lg text-gray-300 transition-colors" data-target="expenses-page">
+                               <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                                Expenses
+                            </a>
+                        </li>
+                        <li class="mb-4">
+                            <a href="#" class="nav-link flex items-center p-3 rounded-lg text-gray-300 transition-colors" data-target="analytics-page">
+                                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                                Analytics
+                            </a>
+                        </li>
+                        <li class="mb-4">
+                            <a href="#" class="nav-link flex items-center p-3 rounded-lg text-gray-300 transition-colors" data-target="categories-page">
+                                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"></path></svg>
+                                Categories
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+             <div>
+                <a href="#" class="nav-link flex items-center p-3 rounded-lg text-gray-300 transition-colors" data-target="settings-page">
+                   <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0 3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    Settings
+                </a>
+            </div>
+        </aside>
+
+        <main class="w-4/5 relative">
+             <div class="absolute top-8 right-8 z-10">
+                <p class="text-lg">Welcome, <span id="user-name-display" class="font-semibold">User</span></p>
+            </div>
+            <div id="dashboard-page" class="page-content h-full p-8 overflow-y-auto">
+                <h1 class="text-3xl font-bold mb-6">Dashboard</h1>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100%-60px)]">
+                    <div class="lg:col-span-2 space-y-6 flex flex-col">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="card p-6 rounded-lg shadow-md md:col-span-1">
+                                <h2 class="text-gray-400 text-lg mb-2">Total spent this month</h2>
+                                <p id="dashboard-total-spent" class="text-3xl font-bold">₹0</p>
+                            </div>
+                            <div class="card p-6 rounded-lg shadow-md md:col-span-2">
+                                <h2 class="text-gray-400 text-lg mb-2">Top Categories</h2>
+                                <div id="dashboard-top-categories" class="flex justify-between items-center mt-3 text-md xl:text-lg">
+                                   </div>
+                            </div>
+                        </div>
+                        <div class="card p-6 rounded-lg shadow-md flex-1">
+                            <h2 class="text-xl font-bold mb-4">Spending Trend</h2>
+                            <div class="h-full w-full max-h-80"><canvas id="spendingTrendChart"></canvas></div>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-1 card rounded-lg shadow-md flex flex-col h-full">
+                         <h2 class="text-xl font-bold p-4 border-b">Chat with AI Assistant</h2>
+                        <div id="chat-messages" class="flex-1 p-4 overflow-y-auto">
+                           </div>
+                        <div class="p-4 border-t">
+                            <form id="chat-form" class="flex items-center space-x-2">
+                                <input type="text" id="message-input" placeholder="e.g., spent 500 on dinner" class="flex-1 w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <button type="submit" class="bg-blue-500 text-white font-semibold px-4 py-2 rounded-lg hover:bg-blue-600 transition">Send</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="expenses-page" class="page-content hidden h-full p-8 overflow-y-auto">
+                <h1 class="text-3xl font-bold mb-6">Expenses</h1>
+                <div class="card p-6 rounded-lg shadow-md">
+                    <div class="flex flex-wrap justify-between items-center mb-4 gap-4">
+                        <div class="flex space-x-2">
+                            <input id="search-expenses-input" type="text" placeholder="Search expenses..." class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500">
+                             <select id="filter-category-select" class="px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option>All Categories</option>
+                                </select>
+                             <input type="date" class="px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <button id="add-new-expense-btn" class="bg-blue-500 text-white font-semibold px-5 py-2 rounded-lg hover:bg-blue-600 transition">Add New</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead class="border-b">
+                                <tr>
+                                    <th class="p-4">Amount</th>
+                                    <th class="p-4">Category</th>
+                                    <th class="p-4">Date</th>
+                                    <th class="p-4">Note</th>
+                                    <th class="p-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="expenses-table-body">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="analytics-page" class="page-content hidden h-full p-8 overflow-y-auto">
+                <h1 class="text-3xl font-bold mb-6">Analytics</h1>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="card p-6 rounded-lg shadow-md">
+                        <h2 class="text-xl font-bold mb-4">Spending by Category</h2>
+                        <canvas id="categoryPieChart" class="max-h-80"></canvas>
+                    </div>
+                    <div class="card p-6 rounded-lg shadow-md">
+                        <h2 class="text-xl font-bold mb-4">Monthly Spending</h2>
+                        <canvas id="monthlyBarChart" class="max-h-80"></canvas>
+                    </div>
+                </div>
+                 <div class="mt-6 card p-6 rounded-lg shadow-md bg-yellow-100 dark:bg-yellow-900/50 border-yellow-300 dark:border-yellow-700">
+                   <p id="analytics-alert" class="text-yellow-800 dark:text-yellow-200"><span class="font-bold"></span></p>
+                </div>
+            </div>
+
+            <div id="categories-page" class="page-content hidden h-full p-8 overflow-y-auto">
+                <h1 class="text-3xl font-bold mb-6">Categories</h1>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="card p-6 rounded-lg shadow-md">
+                        <h2 class="text-xl font-bold mb-4">Manage Categories</h2>
+                        <ul id="manage-categories-list" class="space-y-3">
+                            </ul>
+                    </div>
+                     <div class="card p-6 rounded-lg shadow-md">
+                        <h2 class="text-xl font-bold mb-4">Add New Category</h2>
+                        <form id="add-category-form" class="space-y-4">
+                            <div>
+                                <label for="category-name" class="block mb-1 font-medium">Category Name</label>
+                                <input type="text" id="category-name" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g. Pet Care" required>
+                            </div>
+                            <button type="submit" class="w-full bg-blue-500 text-white font-semibold py-2 rounded-lg hover:bg-blue-600 transition">Add Category</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div id="settings-page" class="page-content hidden h-full p-8 overflow-y-auto">
+                <h1 class="text-3xl font-bold mb-6">Settings</h1>
+                <div class="card p-6 rounded-lg shadow-md max-w-2xl mx-auto">
+                   <div class="space-y-6">
+                        <div class="flex justify-between items-center">
+                            <label for="currency" class="font-medium">Currency</label>
+                            <select id="currency" class="px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option>₹ (INR)</option>
+                                <option>$ (USD)</option>
+                                <option>€ (EUR)</option>
+                            </select>
+                        </div>
+                         <div class="flex justify-between items-center">
+                            <label for="date-format" class="font-medium">Date Format</label>
+                            <select id="date-format" class="px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option>DD/MM/YYYY</option>
+                                <option>MM/DD/YYYY</option>
+                            </select>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <label for="theme-toggle" class="font-medium">Theme</label>
+                            <button id="theme-toggle" class="relative inline-flex items-center h-6 rounded-full w-11 transition-colors bg-gray-200 dark:bg-gray-600">
+                                <span class="sr-only">Enable notifications</span>
+                                <span class="inline-block w-4 h-4 transform bg-white rounded-full transition-transform translate-x-1 dark:translate-x-6"></span>
+                            </button>
+                        </div>
+                        <div class="pt-4 border-t">
+                             <button class="w-full bg-green-500 text-white font-semibold py-2 rounded-lg hover:bg-green-600 transition mb-4">Export Data (CSV)</button>
+                             <button id="logout-btn" class="w-full bg-red-500 text-white font-semibold py-2 rounded-lg hover:bg-red-600 transition">Logout</button>
+                        </div>
+                   </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="add-expense-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+        <div class="card p-8 rounded-lg shadow-xl w-full max-w-md">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">Add New Expense</h2>
+                <button id="close-add-modal-btn" class="text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 text-3xl leading-none">&times;</button>
+            </div>
+            <form id="add-expense-form" class="space-y-4">
+                <div>
+                    <label for="expense-amount" class="block mb-1 font-medium">Amount (₹)</label>
+                    <input type="number" id="expense-amount" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div>
+                    <label for="expense-category" class="block mb-1 font-medium">Category</label>
+                    <select id="expense-category" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                         </select>
+                </div>
+                <div>
+                    <label for="expense-date" class="block mb-1 font-medium">Date</label>
+                    <input type="date" id="expense-date" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div>
+                    <label for="expense-note" class="block mb-1 font-medium">Note</label>
+                    <input type="text" id="expense-note" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Coffee with friends">
+                </div>
+                <div class="flex justify-end pt-4">
+                    <button type="submit" class="bg-blue-500 text-white font-semibold px-6 py-2 rounded-lg hover:bg-blue-600 transition">Add Expense</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="edit-expense-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+        <div class="card p-8 rounded-lg shadow-xl w-full max-w-md">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">Edit Expense</h2>
+                <button id="close-edit-modal-btn" class="text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 text-3xl leading-none">&times;</button>
+            </div>
+            <form id="edit-expense-form" class="space-y-4">
+                <input type="hidden" id="edit-expense-id">
+                <div>
+                    <label for="edit-expense-amount" class="block mb-1 font-medium">Amount (₹)</label>
+                    <input type="number" id="edit-expense-amount" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div>
+                    <label for="edit-expense-category" class="block mb-1 font-medium">Category</label>
+                    <select id="edit-expense-category" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                        </select>
+                </div>
+                <div>
+                    <label for="edit-expense-date" class="block mb-1 font-medium">Date</label>
+                    <input type="date" id="edit-expense-date" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div>
+                    <label for="edit-expense-note" class="block mb-1 font-medium">Note</label>
+                    <input type="text" id="edit-expense-note" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Coffee with friends">
+                </div>
+                <div class="flex justify-end pt-4">
+                    <button type="submit" class="bg-green-500 text-white font-semibold px-6 py-2 rounded-lg hover:bg-green-600 transition">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="edit-category-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+        <div class="card p-8 rounded-lg shadow-xl w-full max-w-md">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">Edit Category</h2>
+                <button id="close-edit-category-modal-btn" class="text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 text-3xl leading-none">&times;</button>
+            </div>
+            <form id="edit-category-form" class="space-y-4">
+                <input type="hidden" id="edit-category-id">
+                <div>
+                    <label for="edit-category-name" class="block mb-1 font-medium">Category Name</label>
+                    <input type="text" id="edit-category-name" class="w-full px-4 py-2 border rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div class="flex justify-end pt-4">
+                    <button type="submit" class="bg-green-500 text-white font-semibold px-6 py-2 rounded-lg hover:bg-green-600 transition">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- UI Elements ---
+            const authContainer = document.getElementById('auth-container');
+            const appContainer = document.getElementById('app-container');
+            const loginCard = document.getElementById('login-card');
+            const registerCard = document.getElementById('register-card');
+            const loginForm = document.getElementById('login-form');
+            const registerForm = document.getElementById('register-form');
+            const userNameDisplay = document.getElementById('user-name-display');
+
+            // --- App Data Store (will be loaded per user) ---
+            let expenses = [];
+            let categories = [];
+            let currentUser = null;
+            let categoryPieChart, monthlyBarChart, spendingTrendChart;
+            let pendingSplitAction = null;
+
+            // --- AUTHENTICATION ---
+            function checkAuth() {
+                currentUser = localStorage.getItem('loggedInUser');
+                if (currentUser) {
+                    authContainer.classList.add('hidden');
+                    appContainer.classList.remove('hidden');
+                    
+                    const users = JSON.parse(localStorage.getItem('users')) || {};
+                    const userData = users[currentUser];
+                    if (userData && userData.name) {
+                        userNameDisplay.textContent = userData.name;
+                    }
+
+                    loadUserData(currentUser);
+                    initializeApp();
+                } else {
+                    authContainer.classList.remove('hidden');
+                    appContainer.classList.add('hidden');
+                }
+            }
+
+            loginForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const email = document.getElementById('login-email').value;
+                const password = document.getElementById('login-password').value;
+                const users = JSON.parse(localStorage.getItem('users')) || {};
+                const loginError = document.getElementById('login-error');
+
+                if (users[email] && users[email].password === password) {
+                    localStorage.setItem('loggedInUser', email);
+                    checkAuth();
+                } else {
+                    loginError.textContent = 'Invalid email or password.';
+                    loginError.classList.remove('hidden');
+                }
+            });
+
+            registerForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = document.getElementById('register-name').value;
+                const email = document.getElementById('register-email').value;
+                const mobile = document.getElementById('register-mobile').value;
+                const password = document.getElementById('register-password').value;
+                const users = JSON.parse(localStorage.getItem('users')) || {};
+                const registerError = document.getElementById('register-error');
+
+                if (users[email]) {
+                    registerError.textContent = 'User with this email already exists.';
+                    registerError.classList.remove('hidden');
+                } else {
+                    users[email] = { name, mobile, password };
+                    localStorage.setItem('users', JSON.stringify(users));
+                    registerCard.classList.add('hidden');
+                    loginCard.classList.remove('hidden');
+                }
+            });
+            
+            document.getElementById('logout-btn').addEventListener('click', () => {
+                localStorage.removeItem('loggedInUser');
+                currentUser = null;
+                appContainer.classList.add('hidden');
+                authContainer.classList.remove('hidden');
+                if(categoryPieChart) categoryPieChart.destroy();
+                if(monthlyBarChart) monthlyBarChart.destroy();
+                if(spendingTrendChart) spendingTrendChart.destroy();
+            });
+
+            document.getElementById('show-register').addEventListener('click', (e) => {
+                e.preventDefault();
+                loginCard.classList.add('hidden');
+                registerCard.classList.remove('hidden');
+            });
+
+            document.getElementById('show-login').addEventListener('click', (e) => {
+                e.preventDefault();
+                registerCard.classList.add('hidden');
+                loginCard.classList.remove('hidden');
+            });
+            
+            // --- USER DATA MANAGEMENT ---
+            function loadUserData(username) {
+                const userExpenses = localStorage.getItem(`expenses_${username}`);
+                const userCategories = localStorage.getItem(`categories_${username}`);
+
+                expenses = userExpenses ? JSON.parse(userExpenses) : [];
+
+                categories = userCategories ? JSON.parse(userCategories) : [
+                    { id: 1, name: 'Food', icon: '🍕' },
+                    { id: 2, name: 'Travel', icon: '✈️' },
+                    { id: 3, name: 'Rent', icon: '🏠' },
+                    { id: 4, name: 'Shopping', icon: '🛍️'},
+                    { id: 5, name: 'Utilities', icon: '💡'}
+                ];
+            }
+            
+            function saveUserData(username) {
+                if(username) {
+                    localStorage.setItem(`expenses_${username}`, JSON.stringify(expenses));
+                    localStorage.setItem(`categories_${username}`, JSON.stringify(categories));
+                }
+            }
+            
+            // --- APP INITIALIZATION ---
+            function initializeApp() {
+                initializeCharts();
+                refreshAllData();
+            }
+            
+            // --- Page Navigation Logic ---
+            const navLinks = document.querySelectorAll('.nav-link');
+            const pages = document.querySelectorAll('.page-content');
+            navLinks.forEach(link => {
+                link.addEventListener('click', function(event) {
+                    event.preventDefault();
+                    const targetId = this.dataset.target;
+                    pages.forEach(page => page.classList.add('hidden'));
+                    const targetPage = document.getElementById(targetId);
+                    if (targetPage) targetPage.classList.remove('hidden');
+                    navLinks.forEach(nav => nav.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
+
+            // --- Theme Toggle ---
+            const themeToggle = document.getElementById('theme-toggle');
+            themeToggle.addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+            });
+
+            // --- Chatbot Integration ---
+            const chatForm = document.getElementById('chat-form');
+            const messageInput = document.getElementById('message-input');
+            const chatMessages = document.getElementById('chat-messages');
+
+            chatForm.addEventListener('submit', function(event) {
+                event.preventDefault();
+                const messageText = messageInput.value.trim();
+                if (!messageText) return;
+
+                addChatMessage(messageText, 'user');
+                messageInput.value = '';
+                
+                if (pendingSplitAction) {
+                    const userReply = messageText.toLowerCase();
+                    if (userReply.includes('yes')) {
+                        pendingSplitAction.amount /= 2;
+                        addChatMessage(`Okay, I've split the cost. Added ₹${pendingSplitAction.amount.toFixed(2)} to your expenses.`, 'bot');
+                    } else {
+                        addChatMessage(`Okay, I've added the full amount of ₹${pendingSplitAction.amount.toFixed(2)}.`, 'bot');
+                    }
+                    expenses.push(pendingSplitAction);
+                    refreshAllData();
+                    pendingSplitAction = null; 
+                    return; 
+                }
+
+                const newExpense = parseExpenseFromText(messageText);
+                let botMessage = '';
+
+                if (newExpense) {
+                    const splitKeywords = ['with', 'friend', 'friends', 'split'];
+                    const lowerText = messageText.toLowerCase();
+                    const shouldAskToSplit = splitKeywords.some(keyword => lowerText.includes(keyword));
+
+                    if (shouldAskToSplit) {
+                        pendingSplitAction = newExpense; 
+                        botMessage = `I see this might be a shared expense. Do you want to split it? (Yes/No)`;
+                    } else {
+                        expenses.push(newExpense);
+                        refreshAllData();
+                        botMessage = `Added ₹${newExpense.amount.toFixed(2)} to ${newExpense.category} (${newExpense.note}).`;
+                    }
+                } else {
+                    botMessage = "Sorry, I couldn't understand that. Please try saying something like: 'Spent ₹500 on dinner'.";
+                }
+
+                setTimeout(() => {
+                    addChatMessage(botMessage, 'bot');
+                }, 800);
+            });
+            
+            function addChatMessage(text, sender) {
+                 const messageDiv = document.createElement('div');
+                 const bubbleDiv = document.createElement('div');
+                 bubbleDiv.innerHTML = `<p>${text}</p>`;
+
+                 if(sender === 'user') {
+                    messageDiv.className = 'flex justify-end mb-4';
+                    bubbleDiv.className = 'bg-blue-500 text-white rounded-xl py-2 px-4 max-w-xs';
+                 } else {
+                    messageDiv.className = 'flex justify-start mb-4';
+                    bubbleDiv.className = 'bg-gray-100 dark:bg-gray-700 rounded-xl py-2 px-4 max-w-xs';
+                    bubbleDiv.firstChild.className = 'font-medium dark:text-gray-200';
+                 }
+                 messageDiv.appendChild(bubbleDiv);
+                 chatMessages.appendChild(messageDiv);
+                 chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+
+            function parseExpenseFromText(text) {
+                let remainingText = text;
+                const expense = {
+                    id: Date.now(),
+                    amount: null,
+                    category: 'Uncategorized',
+                    date: new Date().toISOString().split('T')[0],
+                    note: ''
+                };
+
+                const amountMatch = remainingText.match(/(?:₹|rs|aud|\$|€)\s*(\d+\.?\d*)|(\d+\.?\d*)\s*(?:₹|rs|aud|\$|€|rupees)/i);
+                if (amountMatch) {
+                    expense.amount = parseFloat(amountMatch[1] || amountMatch[2]);
+                    remainingText = remainingText.replace(amountMatch[0], '').trim();
+                } else {
+                    const numberMatch = remainingText.match(/(\d+\.?\d*)/);
+                    if (numberMatch) {
+                        expense.amount = parseFloat(numberMatch[0]);
+                        remainingText = remainingText.replace(numberMatch[0], '').trim();
+                    } else {
+                        return null;
+                    }
+                }
+
+                const lowerRemainingTextForDate = remainingText.toLowerCase();
+                if (lowerRemainingTextForDate.includes('yesterday') || lowerRemainingTextForDate.includes('last night')) {
+                    const yesterday = new Date();
+                    yesterday.setDate(yesterday.getDate() - 1);
+                    expense.date = yesterday.toISOString().split('T')[0];
+                    remainingText = remainingText.replace(/yesterday|last night/gi, '').trim();
+                }
+
+                const lowerRemainingTextForCat = remainingText.toLowerCase();
+                 for (const category of categories) {
+                    const keywords = [category.name.toLowerCase()];
+                    if(category.name === 'Food') keywords.push('dinner', 'lunch', 'breakfast', 'groceries', 'snack', 'coffee', 'restaurant');
+                    if(category.name === 'Travel') keywords.push('flight', 'bus', 'train', 'taxi', 'uber', 'ola', 'trip');
+                    if(category.name === 'Utilities') keywords.push('bill', 'electricity', 'internet', 'phone', 'water');
+                    
+                    for (const keyword of keywords) {
+                        const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+                        if (regex.test(lowerRemainingTextForCat)) {
+                            expense.category = category.name;
+                            remainingText = remainingText.replace(regex, '').trim();
+                            break; 
+                        }
+                    }
+                    if (expense.category !== 'Uncategorized') break;
+                }
+
+                let finalNote = remainingText
+                    .replace(/\b(on|for|spent|i|my|a|with)\b/gi, '')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+
+                if (finalNote) {
+                     expense.note = finalNote.charAt(0).toUpperCase() + finalNote.slice(1);
+                } else {
+                    expense.note = expense.category;
+                }
+                
+                return expense;
+            }
+
+            // --- Modal Handling ---
+            const modals = {
+                addExpense: document.getElementById('add-expense-modal'),
+                editExpense: document.getElementById('edit-expense-modal'),
+                editCategory: document.getElementById('edit-category-modal')
+            };
+            const openModal = (modal) => modal.classList.remove('hidden');
+            const closeModal = (modal) => modal.classList.add('hidden');
+            document.getElementById('add-new-expense-btn').addEventListener('click', () => openModal(modals.addExpense));
+            document.getElementById('close-add-modal-btn').addEventListener('click', () => closeModal(modals.addExpense));
+            document.getElementById('close-edit-modal-btn').addEventListener('click', () => closeModal(modals.editExpense));
+            document.getElementById('close-edit-category-modal-btn').addEventListener('click', () => closeModal(modals.editCategory));
+            Object.values(modals).forEach(modal => {
+                modal.addEventListener('click', (e) => e.target === modal && closeModal(modal));
+            });
+
+            // --- Expense Management ---
+            const addExpenseForm = document.getElementById('add-expense-form');
+            const editExpenseForm = document.getElementById('edit-expense-form');
+            const expensesTableBody = document.getElementById('expenses-table-body');
+            const searchInput = document.getElementById('search-expenses-input');
+            const categoryFilter = document.getElementById('filter-category-select');
+
+            addExpenseForm.addEventListener('submit', function(event) {
+                event.preventDefault();
+                const newExpense = {
+                    id: Date.now(),
+                    amount: parseFloat(document.getElementById('expense-amount').value),
+                    category: document.getElementById('expense-category').value,
+                    date: document.getElementById('expense-date').value,
+                    note: document.getElementById('expense-note').value,
+                };
+                if (newExpense.amount && newExpense.category && newExpense.date) {
+                    expenses.push(newExpense);
+                    refreshAllData();
+                    addExpenseForm.reset();
+                    closeModal(modals.addExpense);
+                }
+            });
+
+            expensesTableBody.addEventListener('click', function(event) {
+                const target = event.target;
+                const row = target.closest('tr');
+                if (!row) return;
+                const expenseId = parseInt(row.dataset.id);
+
+                if (target.classList.contains('delete-btn')) {
+                    expenses = expenses.filter(exp => exp.id !== expenseId);
+                    refreshAllData();
+                }
+
+                if (target.classList.contains('edit-btn')) {
+                    const expense = expenses.find(exp => exp.id === expenseId);
+                    document.getElementById('edit-expense-id').value = expense.id;
+                    document.getElementById('edit-expense-amount').value = expense.amount;
+                    document.getElementById('edit-expense-category').value = expense.category;
+                    document.getElementById('edit-expense-date').value = expense.date;
+                    document.getElementById('edit-expense-note').value = expense.note;
+                    openModal(modals.editExpense);
+                }
+            });
+
+            editExpenseForm.addEventListener('submit', function(event) {
+                event.preventDefault();
+                const expenseId = parseInt(document.getElementById('edit-expense-id').value);
+                const expenseIndex = expenses.findIndex(exp => exp.id === expenseId);
+                if (expenseIndex > -1) {
+                    expenses[expenseIndex] = {
+                        id: expenseId,
+                        amount: parseFloat(document.getElementById('edit-expense-amount').value),
+                        category: document.getElementById('edit-expense-category').value,
+                        date: document.getElementById('edit-expense-date').value,
+                        note: document.getElementById('edit-expense-note').value
+                    };
+                    refreshAllData();
+                    closeModal(modals.editExpense);
+                }
+            });
+
+            // --- Category Management ---
+            const manageCategoriesList = document.getElementById('manage-categories-list');
+            const addCategoryForm = document.getElementById('add-category-form');
+            const editCategoryForm = document.getElementById('edit-category-form');
+
+            addCategoryForm.addEventListener('submit', function(event) {
+                event.preventDefault();
+                const categoryNameInput = document.getElementById('category-name');
+                const categoryName = categoryNameInput.value.trim();
+                if(categoryName) {
+                    categories.push({ id: Date.now(), name: categoryName, icon: '📝' });
+                    refreshAllData();
+                    categoryNameInput.value = '';
+                }
+            });
+
+            manageCategoriesList.addEventListener('click', function(event) {
+                const target = event.target;
+                const listItem = target.closest('li');
+                if(!listItem) return;
+                const categoryId = parseInt(listItem.dataset.id);
+
+                if(target.classList.contains('delete-category-btn')) {
+                    categories = categories.filter(cat => cat.id !== categoryId);
+                    refreshAllData();
+                }
+
+                if(target.classList.contains('edit-category-btn')) {
+                    const category = categories.find(cat => cat.id === categoryId);
+                    document.getElementById('edit-category-id').value = category.id;
+                    document.getElementById('edit-category-name').value = category.name;
+                    openModal(modals.editCategory);
+                }
+            });
+
+            editCategoryForm.addEventListener('submit', function(event) {
+                event.preventDefault();
+                const categoryId = parseInt(document.getElementById('edit-category-id').value);
+                const newCategoryName = document.getElementById('edit-category-name').value;
+                const categoryIndex = categories.findIndex(cat => cat.id === categoryId);
+                if(categoryIndex > -1) {
+                    categories[categoryIndex].name = newCategoryName;
+                    refreshAllData();
+                    closeModal(modals.editCategory);
+                }
+            });
+
+            // --- Render and Update Functions ---
+            function refreshAllData() {
+                renderCategories();
+                renderExpensesTable();
+                updateDashboard();
+                updateAnalytics();
+                saveUserData(currentUser);
+            }
+
+            function renderExpensesTable() {
+                expensesTableBody.innerHTML = '';
+                const searchTerm = searchInput.value.toLowerCase();
+                const selectedCategory = categoryFilter.value;
+                
+                const filteredExpenses = expenses.filter(expense => {
+                      const matchesCategory = selectedCategory === 'All Categories' || expense.category === selectedCategory;
+                      const matchesSearch = Object.values(expense).some(val => String(val).toLowerCase().includes(searchTerm));
+                      return matchesCategory && matchesSearch;
+                });
+
+                filteredExpenses.forEach(expense => {
+                    const row = document.createElement('tr');
+                    row.className = "border-b hover:bg-gray-50 dark:hover:bg-gray-800";
+                    row.dataset.id = expense.id;
+                    row.innerHTML = `
+                        <td class="p-4 font-semibold">₹${expense.amount.toFixed(2)}</td>
+                        <td class="p-4">${expense.category}</td>
+                        <td class="p-4">${new Date(expense.date.replace(/-/g, '/')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                        <td class="p-4">${expense.note}</td>
+                        <td class="p-4 text-right">
+                            <button class="text-blue-500 hover:underline edit-btn">Edit</button>
+                            <button class="text-red-500 hover:underline ml-4 delete-btn">Delete</button>
+                        </td>
+                    `;
+                    expensesTableBody.appendChild(row);
+                });
+            }
+
+            function renderCategories() {
+                manageCategoriesList.innerHTML = '';
+                const categoryDropdowns = [
+                    document.getElementById('expense-category'),
+                    document.getElementById('edit-expense-category'),
+                    document.getElementById('filter-category-select')
+                ];
+                
+                categoryDropdowns.forEach(dd => dd.innerHTML = '');
+                const allCatOption = document.createElement('option');
+                allCatOption.textContent = 'All Categories';
+                categoryDropdowns[2].appendChild(allCatOption);
+                
+                categories.forEach(cat => {
+                    const li = document.createElement('li');
+                    li.className = "flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg";
+                    li.dataset.id = cat.id;
+                    li.innerHTML = `
+                        <span class="dark:text-gray-200">${cat.icon} ${cat.name}</span>
+                        <div>
+                            <button class="text-blue-500 hover:underline edit-category-btn">Edit</button>
+                            <button class="text-red-500 hover:underline ml-4 delete-category-btn">Delete</button>
+                        </div>
+                    `;
+                    manageCategoriesList.appendChild(li);
+
+                    const option = document.createElement('option');
+                    option.value = cat.name;
+                    option.textContent = cat.name;
+                    categoryDropdowns[0].appendChild(option.cloneNode(true));
+                    categoryDropdowns[1].appendChild(option.cloneNode(true));
+                    categoryDropdowns[2].appendChild(option.cloneNode(true));
+                });
+            }
+            
+            function updateDashboard() {
+                 const currentMonth = new Date().getMonth();
+                 const currentYear = new Date().getFullYear();
+
+                 const thisMonthExpenses = expenses.filter(exp => {
+                     // FIX: Replace hyphens with slashes to avoid timezone issues
+                     const expDate = new Date(exp.date.replace(/-/g, '/'));
+                     return expDate.getMonth() === currentMonth && expDate.getFullYear() === currentYear;
+                 });
+                 
+                 const totalSpent = thisMonthExpenses.reduce((sum, exp) => sum + exp.amount, 0);
+                 document.getElementById('dashboard-total-spent').textContent = `₹${totalSpent.toFixed(2)}`;
+                 
+                 const categoryTotals = thisMonthExpenses.reduce((acc, exp) => {
+                     acc[exp.category] = (acc[exp.category] || 0) + exp.amount;
+                     return acc;
+                 }, {});
+
+                 const topCategories = Object.entries(categoryTotals)
+                     .sort(([,a],[,b]) => b-a)
+                     .slice(0, 3);
+                
+                 const topCategoriesContainer = document.getElementById('dashboard-top-categories');
+                 topCategoriesContainer.innerHTML = topCategories.map(([name, amount]) => {
+                     const icon = categories.find(c => c.name === name)?.icon || '💰';
+                     return `<span>${icon} ${name}: <span class="font-semibold">₹${amount.toFixed(2)}</span></span>`;
+                 }).join('');
+            }
+
+            function updateAnalytics() {
+                const categoryTotals = expenses.reduce((acc, exp) => {
+                    acc[exp.category] = (acc[exp.category] || 0) + exp.amount;
+                    return acc;
+                }, {});
+                
+                const pieLabels = Object.keys(categoryTotals);
+                const pieData = Object.values(categoryTotals);
+                categoryPieChart.data.labels = pieLabels;
+                categoryPieChart.data.datasets[0].data = pieData;
+                categoryPieChart.update();
+
+                const monthlyTotals = expenses.reduce((acc, exp) => {
+                    // FIX: Replace hyphens with slashes to avoid timezone issues
+                    const month = new Date(exp.date.replace(/-/g, '/')).toLocaleString('default', { month: 'short', year: 'numeric'});
+                    acc[month] = (acc[month] || 0) + exp.amount;
+                    return acc;
+                }, {});
+                
+                const sortedMonths = Object.keys(monthlyTotals).sort((a,b) => new Date(a) - new Date(b));
+                const barLabels = sortedMonths;
+                const barData = sortedMonths.map(month => monthlyTotals[month]);
+                monthlyBarChart.data.labels = barLabels;
+                monthlyBarChart.data.datasets[0].data = barData;
+                monthlyBarChart.update();
+
+                const currentMonth = new Date().getMonth();
+                const currentYear = new Date().getFullYear();
+
+                const thisMonthExpenses = expenses.filter(exp => {
+                    // FIX: Replace hyphens with slashes to avoid timezone issues
+                    const expDate = new Date(exp.date.replace(/-/g, '/'));
+                    return expDate.getMonth() === currentMonth && expDate.getFullYear() === currentYear;
+                });
+                
+                let weeklySpending = [0, 0, 0, 0, 0];
+                thisMonthExpenses.forEach(exp => {
+                    // FIX: Replace hyphens with slashes to avoid timezone issues
+                    const dayOfMonth = new Date(exp.date.replace(/-/g, '/')).getDate();
+                    const weekIndex = Math.ceil(dayOfMonth / 7) - 1;
+                    if(weekIndex >= 0 && weekIndex < 5) {
+                        weeklySpending[weekIndex] += exp.amount;
+                    }
+                });
+
+                spendingTrendChart.data.datasets[0].data = weeklySpending;
+                spendingTrendChart.update();
+                
+                const totalSpent = pieData.reduce((a,b) => a + b, 0);
+                const foodSpending = categoryTotals['Food'] || 0;
+                if(totalSpent > 0) {
+                    const foodPercentage = (foodSpending / totalSpent) * 100;
+                     if(foodPercentage > 40) {
+                        document.getElementById('analytics-alert').innerHTML = `<span class="font-bold">⚠ Alert:</span> ${foodPercentage.toFixed(0)}% of your money went to food. Consider reviewing your dining habits.`;
+                     } else {
+                        document.getElementById('analytics-alert').innerHTML = `<span class="font-bold">✔ Great job!</span> Your spending on food is balanced.`;
+                     }
+                } else {
+                     document.getElementById('analytics-alert').innerHTML = 'No expense data to analyze yet.';
+                }
+            }
+            
+            searchInput.addEventListener('input', renderExpensesTable);
+            categoryFilter.addEventListener('change', renderExpensesTable);
+            
+            function initializeCharts() {
+                if(categoryPieChart) categoryPieChart.destroy();
+                if(monthlyBarChart) monthlyBarChart.destroy();
+                if(spendingTrendChart) spendingTrendChart.destroy();
+
+                const pieCtx = document.getElementById('categoryPieChart').getContext('2d');
+                categoryPieChart = new Chart(pieCtx, { type: 'pie', data: { labels: [], datasets: [{ data: [], backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'] }] } });
+
+                const barCtx = document.getElementById('monthlyBarChart').getContext('2d');
+                monthlyBarChart = new Chart(barCtx, { type: 'bar', data: { labels: [], datasets: [{ label: 'Total Spending', data: [], backgroundColor: '#8B5CF6' }] } });
+                
+                const lineCtx = document.getElementById('spendingTrendChart').getContext('2d');
+                spendingTrendChart = new Chart(lineCtx, { type: 'line', data: {
+                    labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5'],
+                    datasets: [{
+                        label: 'Spending',
+                        data: [],
+                        backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                        borderColor: 'rgba(59, 130, 246, 1)',
+                        borderWidth: 2,
+                        tension: 0.4
+                    }]
+                }, options: { maintainAspectRatio: false } });
+            }
+
+            // --- Initial Load ---
+            checkAuth();
+        });
+    </script>
+</body>
+</html>
